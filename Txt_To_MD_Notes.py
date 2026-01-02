@@ -20,26 +20,32 @@ def separar_paginas_archivo (ruta_archivo, separador = "________________"):
 
             linea = linea.replace("\ufeff", "")
 
-            #Si hay un salto de página o es la ultima linea, hacer otro archivo
-            if separador in linea or linea == archivo_paginas[-1]:
-                lista_archivos.append(pagina)
-                hay_titulo = False
-                pagina = []
+            #Si se encuentra el separador, cerrar la página actual (si tiene contenido)
+            if separador in linea:
+                if pagina:
+                    lista_archivos.append(pagina)
+                    pagina = []
+                    hay_titulo = False
+                # Ignorar separadores consecutivos
+                continue
 
+            #Si la línea está vacía y aún no hay título, ignorarla
+            if linea.strip() == "" and not pagina:
+                continue
+
+            #Si es la primera linea válida, convertirla en título
+            if not pagina:
+                titulo = linea.rstrip("\n")
+                titulo = "# " + titulo + "\n"
+                pagina.append(titulo)
+                hay_titulo = True
             else:
-                
-                #Si la línea no contiene nada, no escribirla
-                if linea == "\n" and not hay_titulo:
-                    continue
-
-                #Si es la primera linea, converir en título
-                if pagina == []:
-                    linea = "# " + linea + "\n"
-                    hay_titulo = True
-
                 #Insertar linea en archivo
-                linea = linea.replace("\ufeff", "")
                 pagina.append(linea)
+
+        # Agregar la última página si existe
+        if pagina:
+            lista_archivos.append(pagina)
 
         return lista_archivos
     except FileNotFoundError:
@@ -94,7 +100,7 @@ def separar_indice(diccionario):
     ruta_destino = diccionario["destino"]
     indice = crear_archivos_lista(separar_paginas_archivo(archivo_origen) , ruta_destino, nombre_indice)
 
-    print(f"{diccionario["nombre"]}:\n")
+    print(f"{diccionario['nombre']}:\n")
 
     pagina_indice = ""
 
@@ -169,7 +175,7 @@ def input_indice_elegir(cantidad):
     while not condicion:
         try:
             indice_elegido = int(input("Ingrese el número del índice que desea elegir: "))
-            if indice_elegido < 0 or indice_elegido > cantidad:
+            if indice_elegido < 0 or indice_elegido >= cantidad:
                 print("El número se encuentra fuera de rango. Por favor ingrese un número valido")
             else:
                 condicion = True
@@ -187,6 +193,13 @@ def cargar_indices_guardados_inicio():
         with open("historial.json","r",encoding="utf-8") as archivo:
             historial = json.load(archivo)
 
+        # Asegurar que el historial sea una lista válida
+        if not isinstance(historial, list):
+            historial = []
+
+        if not historial:
+            return True
+
         contador = 0
 
         print("Se han econtrado historiales pasados. ¿Desea separar nuevamente un índice?")
@@ -194,7 +207,7 @@ def cargar_indices_guardados_inicio():
 
         if respuesta_1:
             for indices in historial:
-                print(f"{contador}. {indices["nombre"]}")
+                print(f"{contador}. {indices.get('nombre', 'Sin nombre')}")
                 contador += 1
             indice_elegido = input_indice_elegir(contador)
             separar_indice(historial[indice_elegido])
@@ -212,7 +225,7 @@ def cargar_indices_guardados_inicio():
         respuesta_3 = input_respuesta()
         if respuesta_3:
             with open("historial.json","w",encoding="utf-8") as archivo:
-                json.dump("[]", archivo, indent=2)
+                json.dump([], archivo, indent=2)
             return True
         else:
             return True
@@ -251,8 +264,8 @@ def json_guardar(diccionario):
         try:
             with open("historial.json","r",encoding="utf-8") as archivo:
                 historial = json.load(archivo)
-                if isinstance(historial, str):
-                    historial = []
+            if not isinstance(historial, list):
+                historial = []
         except FileNotFoundError:
             print("No se ha encontrado un archivo de guardado. Generandolo...")
             historial = []
